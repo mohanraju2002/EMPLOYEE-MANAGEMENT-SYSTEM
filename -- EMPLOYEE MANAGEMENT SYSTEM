@@ -1,0 +1,192 @@
+
+
+-- =========================================
+-- EMPLOYEE MANAGEMENT SYSTEM (ADVANCED)
+-- SQL Server Project
+-- =========================================
+
+-- 1. CREATE DATABASE
+create database project
+use project
+
+-- =========================================
+-- 2. CREATE TABLES
+-- =========================================
+
+-- Departments Table
+CREATE TABLE Departments
+(
+    DeptID INT PRIMARY KEY IDENTITY(1,1),
+    DeptName VARCHAR(50) NOT NULL
+);
+
+-- Employees Table
+CREATE TABLE Employees
+(
+    EmpID INT PRIMARY KEY IDENTITY(1,1),
+    EmpName VARCHAR(50) NOT NULL,
+    Gender VARCHAR(10),
+    HireDate DATE,
+    DeptID INT,
+    Salary DECIMAL(10,2),
+    PerformanceScore INT,
+    FOREIGN KEY (DeptID) REFERENCES Departments(DeptID)
+);
+
+-- Salary History Table
+CREATE TABLE SalaryHistory
+(
+    HistoryID INT PRIMARY KEY IDENTITY(1,1),
+    EmpID INT,
+    OldSalary DECIMAL(10,2),
+    NewSalary DECIMAL(10,2),
+    ChangeDate DATETIME DEFAULT GETDATE(),
+    FOREIGN KEY (EmpID) REFERENCES Employees(EmpID)
+);
+
+-- Attendance Table
+CREATE TABLE Attendance
+(
+    AttendID INT PRIMARY KEY IDENTITY(1,1),
+    EmpID INT,
+    AttendDate DATE,
+    Status VARCHAR(20), -- Present / Absent / Leave
+    FOREIGN KEY (EmpID) REFERENCES Employees(EmpID)
+);
+
+-- =========================================
+-- 3. INSERT SAMPLE DATA
+-- =========================================
+
+INSERT INTO Departments (DeptName)
+VALUES
+('HR'),
+('IT'),
+('Finance'),
+('Sales');
+
+INSERT INTO Employees (EmpName, Gender, HireDate, DeptID, Salary, PerformanceScore)
+VALUES
+('Ravi', 'Male', '2022-01-10', 2, 45000, 85),
+('Priya', 'Female', '2021-05-15', 1, 40000, 90),
+('Mohan', 'Male', '2020-08-20', 3, 50000, 88),
+('Sneha', 'Female', '2023-02-11', 2, 42000, 92),
+('Kiran', 'Male', '2021-11-01', 4, 38000, 75);
+
+INSERT INTO Attendance (EmpID, AttendDate, Status)
+VALUES
+(1, '2026-04-01', 'Present'),
+(1, '2026-04-02', 'Absent'),
+(2, '2026-04-01', 'Present'),
+(3, '2026-04-01', 'Leave'),
+(4, '2026-04-01', 'Present'),
+(5, '2026-04-01', 'Absent');
+
+
+select * from Employees
+select * from Departments
+
+-- =========================================
+-- 4. INNER JOIN + LEFT JOIN
+-- =========================================
+
+-- INNER JOIN
+
+select e.empid,e.empname,d.deptname,e.Salary
+from Employees e
+inner join Departments d
+on e.DeptID=d.DeptID
+
+
+-- LEFT JOIN
+select e.empname,d.deptname 
+from Employees e
+left join Departments d
+on e.DeptID=d.DeptID
+
+
+-- =========================================
+-- 5. WINDOW FUNCTIONS
+-- =========================================
+
+-- ROW_NUMBER()
+select empname,salary
+,row_number() 
+over( order by salary desc) as rownum 
+from  Employees
+
+
+-- RANK()
+select empname,salary,rank()
+over (order by salary desc) as rank 
+from employees
+
+-- =========================================
+-- 6. STORED PROCEDURE
+-- =========================================
+
+-- Procedure to get employee details by department
+create procedure get_employe_data 
+@deptid int
+as
+begin
+select 
+empname,
+gender,
+salary,
+performancescore
+from Employees  where @deptid=deptid
+end;
+
+exec get_employe_data 2
+
+-- =========================================
+-- 7. TRIGGER
+-- Auto-save old and new salary when updated
+-- =========================================
+
+create trigger sal_update on
+employees
+after update
+as
+begin 
+ insert into SalaryHistory (EmpID,OldSalary,NewSalary)
+ select 
+ d.EmpID,
+ d.salary,
+ i.salary
+ from deleted d
+ inner join inserted i
+ ON D.EmpID = I.EmpID
+     WHERE D.Salary <> I.Salary;
+END;
+
+
+-- Test Trigger
+update employees set salary=50000 where empid=1
+update employees set salary=5000 where empid=2
+-- Check Salary History
+SELECT * FROM SalaryHistory;
+
+
+-- =========================================
+--8. TOP PERFORMING EMPLOYEES
+-- =========================================
+
+select top 3
+empname,salary,performancescore
+from employees order by performancescore desc
+
+-- =========================================
+-- 8. ATTENDANCE REPORT
+-- =========================================
+
+SELECT
+    E.EmpName,
+    COUNT(CASE WHEN A.Status = 'Present' THEN 1 END) AS TotalPresent,
+    COUNT(CASE WHEN A.Status = 'Absent' THEN 1 END) AS TotalAbsent,
+    COUNT(CASE WHEN A.Status = 'Leave' THEN 1 END) AS TotalLeave
+FROM Employees E
+LEFT JOIN Attendance A
+ON E.EmpID = A.EmpID
+GROUP BY E.EmpName;
